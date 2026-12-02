@@ -250,103 +250,197 @@
   </dialog>
 
   <script>
-    const files = [
-      "PXL_20260601_100349352.jpg", "PXL_20260601_100702009.jpg", "PXL_20260601_100959846.jpg",
-      "PXL_20260601_101202954.jpg", "PXL_20260601_101249340.jpg", "PXL_20260601_101422239.jpg",
-      "PXL_20260601_101457707.jpg", "PXL_20260601_101548886.jpg", "PXL_20260601_101631204.jpg",
-      "PXL_20260601_101709395.jpg", "PXL_20260601_101757618.jpg", "PXL_20260601_101832919.jpg",
-      "PXL_20260601_101923236.jpg", "PXL_20260601_102011827.jpg", "PXL_20260601_102048755.jpg",
-      "PXL_20260601_102128619.jpg", "PXL_20260601_102209243.jpg", "PXL_20260601_102321369.jpg",
-      "PXL_20260601_102406887.jpg", "PXL_20260601_102455259.jpg", "PXL_20260601_102556088.jpg",
-      "PXL_20260601_102723352.jpg", "PXL_20260601_102809859.jpg", "PXL_20260601_102901974.jpg",
-      "PXL_20260601_102939138.jpg", "PXL_20260601_103013637.jpg", "PXL_20260601_103222450.jpg",
-      "PXL_20260601_103353934.jpg", "PXL_20260601_104050034.jpg", "PXL_20260601_104221486.jpg",
-      "PXL_20260601_171254781.jpg", "PXL_20260604_083748258.jpg", "PXL_20260604_083814169.jpg",
-      "PXL_20260604_083907677.jpg", "PXL_20260604_084013634.jpg", "PXL_20260604_084040615.jpg",
-      "PXL_20260604_085116354.jpg", "PXL_20260604_085125191.jpg", "PXL_20260604_085137589.jpg",
-      "PXL_20260604_085146510.jpg", "PXL_20260604_085407363.jpg", "PXL_20260604_085442239.jpg",
-      "PXL_20260604_085510684.jpg", "PXL_20260604_085710498.jpg", "PXL_20260604_085841738.jpg",
-      "PXL_20260604_090151238.jpg", "PXL_20260604_091112172.jpg", "PXL_20260604_091213113.jpg",
-      "PXL_20260604_091757233.jpg", "PXL_20260604_091823514.jpg", "PXL_20260604_092257107.jpg",
-      "PXL_20260604_092602319.jpg", "PXL_20260604_092745038.jpg", "PXL_20260604_101335778.jpg",
-      "PXL_20260604_101416787.jpg", "PXL_20260604_101451959.jpg", "PXL_20260604_101519259.jpg",
-      "PXL_20260604_101719030.jpg", "PXL_20260604_101900783.jpg", "PXL_20260607_105501910.jpg",
-      "PXL_20260607_105645566.jpg", "PXL_20260607_110218711.jpg", "PXL_20260607_110314893.jpg"
-    ];
+  const gallery = document.querySelector("#gallery");
+  const search = document.querySelector("#search");
+  const resultCount = document.querySelector("#result-count");
+  const emptyState = document.querySelector("#empty-state");
+  const filters = document.querySelector(".filters");
+  const viewer = document.querySelector("#viewer");
+  const viewerImage = document.querySelector("#viewer-image");
+  const viewerLabel = document.querySelector("#viewer-label");
+  const viewerFilename = document.querySelector("#viewer-filename");
 
-    const gallery = document.querySelector("#gallery");
-    const search = document.querySelector("#search");
-    const resultCount = document.querySelector("#result-count");
-    const emptyState = document.querySelector("#empty-state");
-    const viewer = document.querySelector("#viewer");
-    const viewerImage = document.querySelector("#viewer-image");
-    const viewerLabel = document.querySelector("#viewer-label");
-    const viewerFilename = document.querySelector("#viewer-filename");
-    const dateLabels = { "20260601": "01. Juni 2026", "20260604": "04. Juni 2026", "20260607": "07. Juni 2026" };
-    let activeDate = "all";
-    let visibleFiles = files;
-    let activeIndex = 0;
+  let files = [];
+  let visibleFiles = [];
+  let activeDate = "all";
+  let activeIndex = 0;
 
-    function formatDate(filename) {
-      return dateLabels[filename.slice(4, 12)];
+  function dateFromFilename(filename) {
+    return filename.match(/(?:^|_)(\d{8})(?:_|\.|$)/)?.[1] ?? null;
+  }
+
+  function formatDate(filename) {
+    const date = dateFromFilename(filename);
+    if (!date) return "Datum unbekannt";
+
+    return new Intl.DateTimeFormat("de-DE", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric"
+    }).format(new Date(
+      Number(date.slice(0, 4)),
+      Number(date.slice(4, 6)) - 1,
+      Number(date.slice(6, 8))
+    ));
+  }
+
+  function renderFilters() {
+    const dates = [...new Set(files.map(dateFromFilename).filter(Boolean))].sort();
+
+    filters.replaceChildren();
+
+    const allButton = document.createElement("button");
+    allButton.className = "filter";
+    allButton.type = "button";
+    allButton.dataset.filter = "all";
+    allButton.textContent = "Alle";
+    allButton.setAttribute("aria-pressed", "true");
+    filters.append(allButton);
+
+    for (const date of dates) {
+      const button = document.createElement("button");
+      button.className = "filter";
+      button.type = "button";
+      button.dataset.filter = date;
+      button.textContent = formatDate(`_${date}_`);
+      button.setAttribute("aria-pressed", "false");
+      filters.append(button);
     }
+  }
 
-    function renderGallery() {
-      const query = search.value.trim().toLocaleLowerCase("de");
-      visibleFiles = files.filter((filename) => {
-        const matchesDate = activeDate === "all" || filename.includes(activeDate);
-        const matchesQuery = !query || `${filename} ${formatDate(filename)}`.toLocaleLowerCase("de").includes(query);
-        return matchesDate && matchesQuery;
-      });
-      gallery.replaceChildren(...visibleFiles.map((filename) => {
-        const button = document.createElement("button");
-        button.className = "artwork";
-        button.type = "button";
-        button.setAttribute("aria-label", `Aufnahme ${files.indexOf(filename) + 1}: ${formatDate(filename)}`);
-        button.innerHTML = `<span class="artwork-image-wrap"><img src="Bilder/${filename}" alt="Gemälde, aufgenommen am ${formatDate(filename)}" loading="lazy" decoding="async"></span><span class="caption"><span class="caption-date">${formatDate(filename)}</span><span class="caption-index">${String(files.indexOf(filename) + 1).padStart(2, "0")}</span></span>`;
-        button.addEventListener("click", () => openViewer(visibleFiles.indexOf(filename)));
-        return button;
-      }));
-      resultCount.textContent = `${visibleFiles.length} ${visibleFiles.length === 1 ? "Aufnahme" : "Aufnahmen"}`;
-      emptyState.style.display = visibleFiles.length ? "none" : "block";
-    }
+  function renderGallery() {
+    const query = search.value.trim().toLocaleLowerCase("de");
 
-    function openViewer(index) {
-      activeIndex = index;
-      updateViewer();
-      viewer.showModal();
-    }
+    visibleFiles = files.filter((filename) => {
+      const matchesDate =
+        activeDate === "all" || dateFromFilename(filename) === activeDate;
+      const matchesQuery =
+        !query || `${filename} ${formatDate(filename)}`
+          .toLocaleLowerCase("de")
+          .includes(query);
 
-    function updateViewer() {
-      const filename = visibleFiles[activeIndex];
-      viewerImage.src = `Bilder/${filename}`;
-      viewerImage.alt = `Gemälde, aufgenommen am ${formatDate(filename)}`;
-      viewerLabel.textContent = `${String(files.indexOf(filename) + 1).padStart(2, "0")} / ${files.length} · ${formatDate(filename)}`;
-      viewerFilename.textContent = filename;
-    }
-
-    function moveViewer(step) {
-      activeIndex = (activeIndex + step + visibleFiles.length) % visibleFiles.length;
-      updateViewer();
-    }
-
-    document.querySelectorAll(".filter").forEach((button) => {
-      button.addEventListener("click", () => {
-        activeDate = button.dataset.filter;
-        document.querySelectorAll(".filter").forEach((filter) => filter.setAttribute("aria-pressed", String(filter === button)));
-        renderGallery();
-      });
+      return matchesDate && matchesQuery;
     });
-    search.addEventListener("input", renderGallery);
-    document.querySelector("#close-viewer").addEventListener("click", () => viewer.close());
-    document.querySelector("#previous-image").addEventListener("click", () => moveViewer(-1));
-    document.querySelector("#next-image").addEventListener("click", () => moveViewer(1));
-    viewer.addEventListener("click", (event) => { if (event.target === viewer) viewer.close(); });
-    viewer.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowLeft") moveViewer(-1);
-      if (event.key === "ArrowRight") moveViewer(1);
+
+    gallery.replaceChildren(...visibleFiles.map((filename) => {
+      const index = files.indexOf(filename);
+      const button = document.createElement("button");
+      button.className = "artwork";
+      button.type = "button";
+      button.setAttribute(
+        "aria-label",
+        `Aufnahme ${index + 1}: ${formatDate(filename)}`
+      );
+
+      const imageWrap = document.createElement("span");
+      imageWrap.className = "artwork-image-wrap";
+
+      const image = document.createElement("img");
+      image.src = `Bilder/${encodeURIComponent(filename)}`;
+      image.alt = `Gemälde, aufgenommen am ${formatDate(filename)}`;
+      image.loading = "lazy";
+      image.decoding = "async";
+      imageWrap.append(image);
+
+      const caption = document.createElement("span");
+      caption.className = "caption";
+
+      const dateCaption = document.createElement("span");
+      dateCaption.className = "caption-date";
+      dateCaption.textContent = formatDate(filename);
+
+      const indexCaption = document.createElement("span");
+      indexCaption.className = "caption-index";
+      indexCaption.textContent = String(index + 1).padStart(2, "0");
+
+      caption.append(dateCaption, indexCaption);
+      button.append(imageWrap, caption);
+      button.addEventListener("click", () => openViewer(visibleFiles.indexOf(filename)));
+
+      return button;
+    }));
+
+    resultCount.textContent =
+      `${visibleFiles.length} ${visibleFiles.length === 1 ? "Aufnahme" : "Aufnahmen"}`;
+    emptyState.style.display = visibleFiles.length ? "none" : "block";
+  }
+
+  function openViewer(index) {
+    activeIndex = index;
+    updateViewer();
+    viewer.showModal();
+  }
+
+  function updateViewer() {
+    const filename = visibleFiles[activeIndex];
+    if (!filename) return;
+
+    viewerImage.src = `Bilder/${encodeURIComponent(filename)}`;
+    viewerImage.alt = `Gemälde, aufgenommen am ${formatDate(filename)}`;
+    viewerLabel.textContent =
+      `${String(files.indexOf(filename) + 1).padStart(2, "0")} / ${files.length} · ${formatDate(filename)}`;
+    viewerFilename.textContent = filename;
+  }
+
+  function moveViewer(step) {
+    if (!visibleFiles.length) return;
+    activeIndex = (activeIndex + step + visibleFiles.length) % visibleFiles.length;
+    updateViewer();
+  }
+
+  filters.addEventListener("click", (event) => {
+    const button = event.target.closest(".filter");
+    if (!button) return;
+
+    activeDate = button.dataset.filter;
+    filters.querySelectorAll(".filter").forEach((filter) => {
+      filter.setAttribute("aria-pressed", String(filter === button));
     });
     renderGallery();
-  </script>
+  });
+
+  search.addEventListener("input", renderGallery);
+  document.querySelector("#close-viewer")
+    .addEventListener("click", () => viewer.close());
+  document.querySelector("#previous-image")
+    .addEventListener("click", () => moveViewer(-1));
+  document.querySelector("#next-image")
+    .addEventListener("click", () => moveViewer(1));
+
+  viewer.addEventListener("click", (event) => {
+    if (event.target === viewer) viewer.close();
+  });
+
+  viewer.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") moveViewer(-1);
+    if (event.key === "ArrowRight") moveViewer(1);
+  });
+
+  async function loadImages() {
+    try {
+      const response = await fetch(
+        "https://api.github.com/repos/gil-maler/JHgillessen/contents/Bilder?ref=main"
+      );
+      if (!response.ok) throw new Error(`GitHub-API: HTTP ${response.status}`);
+
+      const entries = await response.json();
+      const imageExtensions = /\.(avif|gif|jpe?g|png|webp)$/i;
+
+      files = entries
+        .filter((entry) => entry.type === "file" && imageExtensions.test(entry.name))
+        .map((entry) => entry.name)
+        .sort((a, b) => a.localeCompare(b, "de"));
+
+      renderFilters();
+      renderGallery();
+    } catch (error) {
+      console.error("Bilder konnten nicht geladen werden:", error);
+      resultCount.textContent = "Bilder konnten nicht geladen werden.";
+      emptyState.style.display = "block";
+    }
+  }
+
+  loadImages();
+</script>
 </body>
 </html>
